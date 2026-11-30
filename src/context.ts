@@ -12,7 +12,11 @@ export interface TraceContext {
   txStart?: number
 }
 
-export const als = new AsyncLocalStorage<TraceContext>()
+// One store per process, even when the SDK is loaded twice (its ESM and CJS
+// builds, or the preloaded auto entry next to the app's own import).
+const ALS_KEY = Symbol.for('metrixwire.als')
+export const als: AsyncLocalStorage<TraceContext> =
+  ((globalThis as any)[ALS_KEY] ??= new AsyncLocalStorage<TraceContext>())
 
 /** The trace context active right now, if any. */
 export function currentContext(): TraceContext | undefined {

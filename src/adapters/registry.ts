@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { MetrixWireClient } from '../client'
 import { installPg } from './pg'
 import { installMysql2 } from './mysql2'
@@ -7,12 +8,29 @@ import { installHttp } from './http'
 import { installRedis } from './redis'
 import { installHttpServer } from './server'
 import { installBullMQ } from './bullmq'
+import { installFetchServers } from './fetchServe'
 
 // Resolve optional integrations relative to the host app's working directory,
 // which is where its pg/mysql2 live. Works in both ESM and CJS output.
 const appRequire = createRequire(join(process.cwd(), 'noop.js'))
 
+/**
+ * Bun installs a missing package on the fly when it is required outside a
+ * project with node_modules, so probing an optional integration there would
+ * download it. On Bun, only packages already on disk are probed.
+ */
+function installedOnDisk(name: string): boolean {
+  let dir = process.cwd()
+  for (;;) {
+    if (existsSync(join(dir, 'node_modules', name, 'package.json'))) return true
+    const parent = dirname(dir)
+    if (parent === dir) return false
+    dir = parent
+  }
+}
+
 function safeRequire<T = any>(name: string): T | null {
+  if (typeof (globalThis as any).Bun !== 'undefined' && !installedOnDisk(name)) return null
   try {
     return appRequire(name) as T
   } catch {
@@ -40,6 +58,10 @@ export function installAll(client: MetrixWireClient): void {
   // Universal request tracing: opens a trace for every http/https request,
   // across Express, Koa, NestJS, Hapi, Fastify's core and bare http.
   installHttpServer(client)
+
+  // Deno.serve / Bun.serve: fetch-style servers that bypass node:http (Hono,
+  // Elysia, Oak, Fresh, bare handlers).
+  installFetchServers(client)
 
   // Outbound HTTP: covers fetch, axios, got, node-fetch (all ride http/https).
   installHttp()

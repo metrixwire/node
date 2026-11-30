@@ -267,7 +267,7 @@ function byteLen(chunk: unknown): number {
   return 0
 }
 
-function safeHeap(): number {
+export function safeHeap(): number {
   try {
     return process.memoryUsage().heapUsed
   } catch {
@@ -275,7 +275,7 @@ function safeHeap(): number {
   }
 }
 
-function memoryDeltaMb(startHeap: number): number {
+export function memoryDeltaMb(startHeap: number): number {
   try {
     return Math.round((process.memoryUsage().heapUsed - startHeap) / (1024 * 1024))
   } catch {

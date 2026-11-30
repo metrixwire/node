@@ -25,7 +25,9 @@ export function elysiaPlugin(opts?: InitOptions) {
   if (!MetrixWire.config) MetrixWire.init(opts ?? {})
 
   // Per-request state keyed by the Fetch Request (Elysia's `store` is global).
-  const state = new WeakMap<object, { ctx: TraceContext; startHeap: number }>()
+  // `owned` is false when the patched Bun.serve already opened the trace: the
+  // plugin then only names it and records the error.
+  const state = new WeakMap<object, { ctx: TraceContext; startHeap: number; owned: boolean }>()
 
   return function metrixwire(app: any): any {
     if (!MetrixWire.config?.enabled) return app
@@ -33,12 +35,27 @@ export function elysiaPlugin(opts?: InitOptions) {
       .onRequest((c: any) => {
         try {
           const request = c?.request
+          const existing = als.getStore()
+          if (existing) {
+            if (request) state.set(request, { ctx: existing, startHeap: 0, owned: false })
+            return
+          }
           const method = typeof request?.method === 'string' ? request.method : 'GET'
           const startedAt = Date.now()
           const ctx: TraceContext = { route: '', method, startedAt, spans: [] }
-          if (request) state.set(request, { ctx, startHeap: safeHeap() })
+          if (request) state.set(request, { ctx, startHeap: safeHeap(), owned: true })
           // Pin the context so downstream awaits (handlers, db calls) see it.
           als.enterWith(ctx)
+        } catch {
+          /* swallow */
+        }
+      })
+      .onBeforeHandle((c: any) => {
+        try {
+          const s = c?.request ? state.get(c.request) : undefined
+          // The route is known once Elysia has routed; name a trace Bun.serve
+          // owns now, before its response closes it.
+          if (s && !s.owned && typeof c?.route === 'string') s.ctx.route = `${s.ctx.method ?? c.request.method} ${c.route}`
         } catch {
           /* swallow */
         }
@@ -62,6 +79,7 @@ export function elysiaPlugin(opts?: InitOptions) {
           const s = request ? state.get(request) : undefined
           if (!s) return
           state.delete(request)
+          if (!s.owned) return
           const pattern = typeof c?.route === 'string' ? c.route : undefined
           const path = pattern ?? new URL(request.url).pathname
           s.ctx.route = `${s.ctx.method} ${path}`

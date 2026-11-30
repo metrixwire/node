@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks'
 import { als, currentContext, recordSpan, type TraceContext } from '../context'
 import { captureSource } from '../source'
 import { MetrixWire } from '../client'
@@ -34,7 +35,10 @@ function patchClient(Client: any): void {
 
     const start = Date.now()
     const text = typeof args[0] === 'string' ? args[0] : args[0]?.text
-    const source = MetrixWire.isSourceCaptureOn() ? captureSource() : undefined
+    const key = queryKey(args)
+    const source = MetrixWire.isSourceCaptureOn()
+      ? (key && pendingSource.get(key)) || captureSource()
+      : undefined
 
     // Track BEGIN…COMMIT/ROLLBACK to emit a transaction span for the
     // long_transaction detector. Approximates the open duration as the time
@@ -81,6 +85,14 @@ function patchClient(Client: any): void {
   proto[PATCHED] = true
 }
 
+const pendingSource = new WeakMap<object, string>()
+
+function queryKey(args: any[]): object | undefined {
+  if (args[0] && typeof args[0] === 'object') return args[0]
+  if (Array.isArray(args[1])) return args[1]
+  return undefined
+}
+
 function patchPool(Pool: any): void {
   if (!Pool?.prototype || Pool.prototype[POOL_PATCHED]) return
   const proto = Pool.prototype
@@ -93,7 +105,28 @@ function patchPool(Pool: any): void {
   proto.query = function patchedPoolQuery(this: any, ...args: any[]) {
     const ctx = currentContext()
     if (!ctx) return original.apply(this, args)
+    // When the pool must open a connection, Client.query runs from a socket
+    // callback with the application's frames gone: remember the caller's
+    // location on the query's own objects (config or values), which the pool
+    // passes on unchanged.
+    const key = queryKey(args)
+    if (key && MetrixWire.isSourceCaptureOn()) {
+      const source = captureSource()
+      if (source) pendingSource.set(key, source)
+    }
     return als.run(ctx, () => original.apply(this, args))
+  }
+
+  // A new connection's callback fires from a socket event, which not every
+  // runtime's AsyncLocalStorage follows (Deno's does not): bind it to the
+  // caller's context so the query it runs lands on the caller's trace.
+  const originalConnect = proto.connect
+  if (typeof originalConnect === 'function') {
+    proto.connect = function patchedPoolConnect(this: any, ...args: any[]) {
+      const last = args[args.length - 1]
+      if (currentContext() && typeof last === 'function') args[args.length - 1] = AsyncResource.bind(last)
+      return originalConnect.apply(this, args)
+    }
   }
 
   proto[POOL_PATCHED] = true

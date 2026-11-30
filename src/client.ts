@@ -79,6 +79,7 @@ class MetrixWireClient {
   }
 }
 
-/** Singleton — the SDK's public surface. */
-export const MetrixWire = new MetrixWireClient()
+/** Singleton — the SDK's public surface; shared by every copy of the SDK in the process. */
+const CLIENT_KEY = Symbol.for('metrixwire.client')
+export const MetrixWire: MetrixWireClient = ((globalThis as any)[CLIENT_KEY] ??= new MetrixWireClient())
 export type { MetrixWireClient }

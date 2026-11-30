@@ -6,6 +6,23 @@ import { MetrixWire } from '../client'
 
 const PATCHED = Symbol.for('metrixwire.http.patched')
 
+/**
+ * The URL without its query string, fragment and credentials — they often
+ * carry tokens, and calls that differ only there are the same endpoint.
+ */
+function redact(url: string): string {
+  try {
+    const u = new URL(url)
+    u.search = ''
+    u.hash = ''
+    u.username = ''
+    u.password = ''
+    return u.toString()
+  } catch {
+    return url.split(/[?#]/)[0]
+  }
+}
+
 function recordHttp(
   ctx: TraceContext | undefined,
   method: string,
@@ -16,7 +33,7 @@ function recordHttp(
 ) {
   try {
     const meta = typeof statusCode === 'number' && statusCode > 0 ? { statusCode } : undefined
-    recordSpan(ctx, 'http_call', `${method} ${url}`, Date.now() - start, start, source, meta)
+    recordSpan(ctx, 'http_call', `${method} ${redact(url)}`, Date.now() - start, start, source, meta)
   } catch {
     /* swallow */
   }

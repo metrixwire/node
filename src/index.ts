@@ -5,9 +5,10 @@ export { instrumentPrisma } from './adapters/prisma'
 // requests/queries/etc. are still captured automatically.
 export { captureException } from './trace'
 // Optional framework helpers. HTTP frameworks are traced automatically by the
-// universal http.Server patch — these only refine the route name (and, for
-// Elysia on Bun, open the trace since Bun.serve bypasses node:http).
+// universal http.Server patch (and Deno.serve / Bun.serve) — these only refine
+// the route name.
 export { fastifyPlugin } from './frameworks/fastify'
 export { koaMiddleware } from './frameworks/koa'
 export { elysiaPlugin } from './frameworks/elysia'
+export { honoMiddleware } from './frameworks/hono'
 export type { InitOptions, MetrixWireConfig, TraceData, SpanData, SpanType, ExceptionMeta } from './types'

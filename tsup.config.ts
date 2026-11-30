@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: ['src/index.ts', 'src/auto.ts'],
   format: ['esm', 'cjs'],
   // Declarations are emitted separately via `tsc` (see build script) to avoid a
   // rollup-plugin-dts/TypeScript version mismatch in this toolchain.

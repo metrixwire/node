@@ -1,7 +1,7 @@
 {
   "name": "@metrixwire/node",
-  "version": "1.3.1",
-  "description": "Zero-config APM SDK for Node.js & Bun — auto-traces every request (Express, Fastify, Koa, NestJS, Hapi, Elysia) plus pg, mysql2, Prisma, ioredis, BullMQ & outbound HTTP.",
+  "version": "1.4.0",
+  "description": "Zero-config APM SDK for Node.js, Bun & Deno — auto-traces every request (Express, Fastify, Koa, NestJS, Hapi, Hono, Elysia, Deno.serve, Bun.serve) plus pg, mysql2, Prisma, ioredis, BullMQ & outbound HTTP.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -11,6 +11,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./auto": {
+      "types": "./dist/auto.d.ts",
+      "import": "./dist/auto.js",
+      "require": "./dist/auto.cjs"
     }
   },
   "files": ["dist"],
@@ -22,7 +27,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "keywords": ["apm", "performance", "monitoring", "n+1", "express", "fastify", "koa", "nestjs", "elysia", "bun", "metrixwire"],
+  "keywords": ["apm", "performance", "monitoring", "n+1", "express", "fastify", "koa", "nestjs", "elysia", "hono", "bun", "deno", "metrixwire"],
   "license": "MIT",
   "repository": {
     "type": "git",
