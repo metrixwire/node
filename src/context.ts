@@ -8,6 +8,13 @@ export interface TraceContext {
   spans: SpanData[]
   /** Exception captured during this request (populated via captureException). */
   exception?: ExceptionMeta
+  /**
+   * First error the app logged with console.error during this request. Most
+   * frameworks (SvelteKit, Express, Next, …) catch a handler's exception, log
+   * it and answer 500, so this is the only place it is visible; it is reported
+   * only when the request ends with a 5xx and no exception was captured.
+   */
+  loggedError?: ExceptionMeta
   /** Epoch ms when the current DB transaction opened (BEGIN), if any. */
   txStart?: number
 }

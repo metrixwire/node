@@ -14,6 +14,8 @@ export interface ExceptionMeta {
   type: string
   message: string
   stack?: string
+  /** true when the framework caught it and logged it rather than letting it escape */
+  handled?: boolean
 }
 
 export interface TraceData {
@@ -23,7 +25,7 @@ export interface TraceData {
   durationMs: number
   status: 'success' | 'error'
   spans: SpanData[]
-  /** Optional trace-level signal: { memoryMb, exception }. */
+  /** Optional trace-level signal: { statusCode, memoryMb, exception, responseBytes }. */
   meta?: Record<string, unknown>
 }
 

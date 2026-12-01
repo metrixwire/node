@@ -71,8 +71,9 @@ export function openHttpTrace(client: MetrixWireClient, req: any, res: any, hand
       finished = true
       try {
         const route = ctx.route || deriveHttpRoute(req)
-        const status = (res?.statusCode ?? 0) >= 500 || ctx.exception ? 'error' : 'success'
-        const meta = buildHttpMeta(ctx, res, startHeap, bytes.written)
+        const statusCode = typeof res?.statusCode === 'number' ? res.statusCode : 0
+        const status = statusCode >= 500 || ctx.exception ? 'error' : 'success'
+        const meta = buildHttpMeta(ctx, res, statusCode, startHeap, bytes.written)
         enqueueTrace(client, {
           route,
           method,
@@ -161,9 +162,12 @@ export function finishActiveTrace(
       const memoryMb = memoryDeltaMb(opts.startHeap)
       if (memoryMb > 0) meta.memoryMb = memoryMb
     }
-    if (ctx.exception) meta.exception = ctx.exception
+    const statusCode = opts.statusCode ?? 0
+    if (statusCode > 0) meta.statusCode = statusCode
+    const exception = exceptionFor(ctx, statusCode)
+    if (exception) meta.exception = exception
     if (opts.responseBytes && opts.responseBytes > 0) meta.responseBytes = opts.responseBytes
-    const status = (opts.statusCode ?? 0) >= 500 || ctx.exception ? 'error' : 'success'
+    const status = statusCode >= 500 || ctx.exception ? 'error' : 'success'
     enqueueTrace(client, {
       route: ctx.route,
       method: ctx.method,
@@ -203,11 +207,24 @@ function enqueueTrace(client: MetrixWireClient, t: TraceInput): void {
   client.enqueue(trace)
 }
 
-function buildHttpMeta(ctx: TraceContext, res: any, startHeap: number, bytesWritten: number): Record<string, unknown> {
+/**
+ * The exception to report: one captured from the handler, else — for a 5xx
+ * only — the error the app logged while handling the request, which is how a
+ * framework-caught exception shows up.
+ */
+function exceptionFor(ctx: TraceContext, statusCode: number): TraceContext['exception'] {
+  if (ctx.exception) return ctx.exception
+  if (statusCode >= 500 && ctx.loggedError) return ctx.loggedError
+  return undefined
+}
+
+function buildHttpMeta(ctx: TraceContext, res: any, statusCode: number, startHeap: number, bytesWritten: number): Record<string, unknown> {
   const meta: Record<string, unknown> = {}
+  if (statusCode > 0) meta.statusCode = statusCode
   const memoryMb = memoryDeltaMb(startHeap)
   if (memoryMb > 0) meta.memoryMb = memoryMb
-  if (ctx.exception) meta.exception = ctx.exception
+  const exception = exceptionFor(ctx, statusCode)
+  if (exception) meta.exception = exception
   const headerLen = Number(res?.getHeader?.('content-length'))
   const responseBytes = bytesWritten > 0 ? bytesWritten : Number.isFinite(headerLen) ? headerLen : 0
   if (responseBytes > 0) meta.responseBytes = responseBytes

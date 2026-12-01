@@ -1,7 +1,7 @@
 {
   "name": "@metrixwire/node",
-  "version": "1.4.0",
-  "description": "Zero-config APM SDK for Node.js, Bun & Deno — auto-traces every request (Express, Fastify, Koa, NestJS, Hapi, Hono, Elysia, Deno.serve, Bun.serve) plus pg, mysql2, Prisma, ioredis, BullMQ & outbound HTTP.",
+  "version": "1.5.0",
+  "description": "Zero-config APM SDK for Node.js, Bun & Deno — auto-traces every request (Express, Fastify, Koa, NestJS, Hapi, Hono, Elysia, Deno.serve, Bun.serve) plus pg, postgres.js, mysql2, Prisma, ioredis, BullMQ & outbound HTTP.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

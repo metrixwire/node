@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { MetrixWireClient } from '../client'
 import { installPg } from './pg'
 import { installMysql2 } from './mysql2'
@@ -9,6 +10,8 @@ import { installRedis } from './redis'
 import { installHttpServer } from './server'
 import { installBullMQ } from './bullmq'
 import { installFetchServers } from './fetchServe'
+import { installPostgresJs } from './postgresjs'
+import { installConsole } from './console'
 
 // Resolve optional integrations relative to the host app's working directory,
 // which is where its pg/mysql2 live. Works in both ESM and CJS output.
@@ -43,6 +46,27 @@ function safeRequire<T = any>(name: string): T | null {
   }
 }
 
+/**
+ * Directory of an installed package, without loading it. Resolves the entry
+ * point and walks up to its package.json (an `exports` map may hide
+ * `name/package.json` itself).
+ */
+function packageDir(name: string): string | null {
+  if (typeof (globalThis as any).Bun !== 'undefined' && !installedOnDisk(name)) return null
+  try {
+    let dir = dirname(appRequire.resolve(name))
+    for (;;) {
+      const pkg = join(dir, 'package.json')
+      if (existsSync(pkg) && JSON.parse(readFileSync(pkg, 'utf8')).name === name) return dir
+      const parent = dirname(dir)
+      if (parent === dir) return null
+      dir = parent
+    }
+  } catch {
+    return null
+  }
+}
+
 let installed = false
 
 /**
@@ -66,8 +90,26 @@ export function installAll(client: MetrixWireClient): void {
   // Outbound HTTP: covers fetch, axios, got, node-fetch (all ride http/https).
   installHttp()
 
+  // Errors the framework catches and logs before answering 500.
+  installConsole()
+
   const pg = safeRequire('pg')
   if (pg) installPg(pg)
+
+  // postgres.js: the CJS build via require, the ESM build (what `import postgres`
+  // loads on Node, Bun and Deno) via import() of the same file the app resolves.
+  const postgresDir = packageDir('postgres')
+  if (postgresDir) {
+    try {
+      installPostgresJs(appRequire(join(postgresDir, 'cjs', 'src', 'query.js')))
+    } catch {
+      /* no CJS build in this version */
+    }
+    const esm = join(postgresDir, 'src', 'query.js')
+    if (existsSync(esm)) {
+      import(pathToFileURL(esm).href).then(installPostgresJs, () => {})
+    }
+  }
 
   const mysql2 = safeRequire('mysql2')
   if (mysql2) installMysql2(mysql2)
