@@ -41,7 +41,17 @@ export function installMysql2(mysql2: any): void {
         return original.apply(this, args)
       }
       const result = original.apply(this, args)
-      if (result && typeof result.then === 'function') return result.finally(record)
+      // A real promise: time it to settlement.
+      if (result && typeof result.then === 'function' && typeof result.finally === 'function') {
+        return result.finally(record)
+      }
+      // mysql2's callback API (pool.query, ORMs) returns a Query, an EventEmitter whose `then` is a
+      // stub that throws and which has no `finally`. Time it to its 'end' event; listening for
+      // 'end' leaves error handling to the caller's callback exactly as before.
+      if (result && typeof result.once === 'function') {
+        result.once('end', record)
+        return result
+      }
       record()
       return result
     }
