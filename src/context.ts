@@ -15,6 +15,8 @@ export interface TraceContext {
    * only when the request ends with a 5xx and no exception was captured.
    */
   loggedError?: ExceptionMeta
+  /** Raw request facts (client IP, user agent, …) the collector turns into visitor info. */
+  visitor?: Record<string, unknown>
   /** Epoch ms when the current DB transaction opened (BEGIN), if any. */
   txStart?: number
 }

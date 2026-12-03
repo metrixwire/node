@@ -43,6 +43,10 @@ export interface MetrixWireConfig {
   maxBatch: number
   /** Capture file:line source locations for spans. Default: true */
   captureSource: boolean
+  /** Free-form label for where this app runs (production, staging, …). Default: none */
+  environment: string
+  /** Forward request context (client IP, user agent, language, …) so the dashboard can show who the traffic is. Default: true */
+  captureVisitor: boolean
 }
 
 export interface InitOptions {
@@ -59,4 +63,8 @@ export interface InitOptions {
   timeoutMs?: number
   maxBatch?: number
   captureSource?: boolean
+  /** Falls back to process.env.METRIXWIRE_ENVIRONMENT. Free-form: production, staging, a client's name… */
+  environment?: string
+  /** Falls back to process.env.METRIXWIRE_VISITOR (off/false/0 disables). Default: on. */
+  captureVisitor?: boolean
 }

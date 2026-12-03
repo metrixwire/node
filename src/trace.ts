@@ -1,6 +1,7 @@
 import { als, type TraceContext } from './context'
 import type { MetrixWireClient } from './client'
 import type { ExceptionMeta, TraceData } from './types'
+import { visitorFromNode } from './visitor'
 
 /**
  * The trace lifecycle shared by every entry point (the universal http.Server
@@ -57,6 +58,7 @@ export function openHttpTrace(client: MetrixWireClient, req: any, res: any, hand
   const startHeap = safeHeap()
   const method = typeof req?.method === 'string' ? req.method : undefined
   const ctx: TraceContext = { route: '', method, startedAt, spans: [] }
+  if (client.isVisitorCaptureOn()) ctx.visitor = visitorFromNode(req)
 
   // Count response body bytes for the large_response_payload detector. We tally
   // what's written (works for chunked/streamed responses too) and fall back to
@@ -167,6 +169,7 @@ export function finishActiveTrace(
     const exception = exceptionFor(ctx, statusCode)
     if (exception) meta.exception = exception
     if (opts.responseBytes && opts.responseBytes > 0) meta.responseBytes = opts.responseBytes
+    if (ctx.visitor) meta.visitor = ctx.visitor
     const status = statusCode >= 500 || ctx.exception ? 'error' : 'success'
     enqueueTrace(client, {
       route: ctx.route,
@@ -228,6 +231,7 @@ function buildHttpMeta(ctx: TraceContext, res: any, statusCode: number, startHea
   const headerLen = Number(res?.getHeader?.('content-length'))
   const responseBytes = bytesWritten > 0 ? bytesWritten : Number.isFinite(headerLen) ? headerLen : 0
   if (responseBytes > 0) meta.responseBytes = responseBytes
+  if (ctx.visitor) meta.visitor = ctx.visitor
   return meta
 }
 

@@ -2,6 +2,7 @@ import { MetrixWire } from '../client'
 import { als, type TraceContext } from '../context'
 import { finishActiveTrace, toExceptionMeta } from '../trace'
 import type { InitOptions } from '../types'
+import { visitorFromRequest } from '../visitor'
 
 /**
  * Elysia (Bun) plugin — the ONLY setup step needed on Bun/Elysia. Elysia runs on
@@ -43,6 +44,7 @@ export function elysiaPlugin(opts?: InitOptions) {
           const method = typeof request?.method === 'string' ? request.method : 'GET'
           const startedAt = Date.now()
           const ctx: TraceContext = { route: '', method, startedAt, spans: [] }
+          if (request && MetrixWire.isVisitorCaptureOn()) ctx.visitor = visitorFromRequest(request, c?.server?.requestIP?.(request)?.address)
           if (request) state.set(request, { ctx, startHeap: safeHeap(), owned: true })
           // Pin the context so downstream awaits (handlers, db calls) see it.
           als.enterWith(ctx)

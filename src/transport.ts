@@ -46,7 +46,7 @@ export class Transport {
       const res = await fetch(this.config.endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': this.config.apiKey },
-        body: JSON.stringify({ traces: batch }),
+        body: JSON.stringify(this.config.environment ? { environment: this.config.environment, traces: batch } : { traces: batch }),
         signal: controller.signal,
       }).catch((e: unknown) => {
         this.warnOnce(`request failed (${(e as Error)?.message ?? 'network error'})`)

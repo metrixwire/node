@@ -9,6 +9,7 @@ const DEFAULTS = {
   timeoutMs: 3000,
   maxBatch: 20,
   captureSource: true,
+  captureVisitor: true,
 }
 
 /**
@@ -51,6 +52,8 @@ class MetrixWireClient {
       timeoutMs: opts.timeoutMs ?? DEFAULTS.timeoutMs,
       maxBatch: opts.maxBatch ?? DEFAULTS.maxBatch,
       captureSource: opts.captureSource ?? DEFAULTS.captureSource,
+      environment: (opts.environment ?? process.env.METRIXWIRE_ENVIRONMENT ?? '').trim().slice(0, 64),
+      captureVisitor: opts.captureVisitor ?? !/^(off|false|0|no)$/i.test((process.env.METRIXWIRE_VISITOR ?? '').trim()),
     }
     this.transport = new Transport(this.config)
     if (this.config.enabled) {
@@ -72,6 +75,10 @@ class MetrixWireClient {
   /** Manually flush the queue (e.g. before a short-lived process exits). */
   async flush(): Promise<void> {
     await this.transport?.flush()
+  }
+
+  isVisitorCaptureOn(): boolean {
+    return this.config?.captureVisitor ?? true
   }
 
   isSourceCaptureOn(): boolean {

@@ -1,6 +1,7 @@
 import { als, type TraceContext } from '../context'
 import type { MetrixWireClient } from '../client'
 import { captureException, finishActiveTrace, safeHeap } from '../trace'
+import { visitorFromRequest } from '../visitor'
 
 const PATCHED = Symbol.for('metrixwire.fetchServe.patched')
 
@@ -86,6 +87,7 @@ function traced(client: MetrixWireClient, handler: (...a: any[]) => any, pattern
     if (!client.config?.enabled || als.getStore() || !(req instanceof Request)) return handler.call(this, req, ...rest)
     const method = req.method || 'GET'
     const ctx: TraceContext = { route: pattern ? `${method} ${pattern}` : '', method, startedAt: Date.now(), spans: [] }
+    if (client.isVisitorCaptureOn()) ctx.visitor = visitorFromRequest(req, peerAddress(req, rest[0]))
     const startHeap = safeHeap()
     const end = (status: number, responseBytes = 0) => {
       if (!ctx.route) ctx.route = `${method} ${pathOf(req)}`
@@ -180,5 +182,17 @@ function pathOf(req: Request): string {
     return new URL(req.url).pathname || '/'
   } catch {
     return '/'
+  }
+}
+
+/** The socket peer, from whichever server object this runtime hands the handler (Bun's `server`, Deno's `info`). */
+function peerAddress(req: Request, second: any): string | undefined {
+  try {
+    const bun = second?.requestIP?.(req)?.address
+    if (typeof bun === 'string') return bun
+    const deno = second?.remoteAddr?.hostname
+    return typeof deno === 'string' ? deno : undefined
+  } catch {
+    return undefined
   }
 }
